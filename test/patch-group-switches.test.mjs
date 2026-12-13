@@ -21,14 +21,16 @@ function home() {
   return { root, close: () => removeTreeNoFollowSync(root) };
 }
 
-test("权限补丁已移除：14 条权限补丁均不在 ALL_PATCHES 中", () => {
+test("本 fork 保留 14 条权限补丁：它们必须都在 ALL_PATCHES 里", () => {
+  // 上游 1.7.24 把这套整体退役；本 fork 选择保留执行边界改写，所以这里反着断言。
   for (const id of [6, 7, 8, 9, 10, 13, 14, 15, 16, 35, 51, 59, 60, 62]) {
-    assert.equal(patch(id), undefined, `#${id} 应已被移除`);
+    assert.ok(patch(id), `#${id} 必须保留`);
+    assert.equal(patch(id).permissionOverride, true, `#${id} 必须仍是 permissionOverride`);
   }
   assert.equal(
     ALL_PATCHES.filter((p) => p && p.permissionOverride).length,
-    0,
-    "不应再有 permissionOverride 补丁",
+    14,
+    "permissionOverride 补丁必须恰好是保留名单里的 14 条",
   );
 });
 

@@ -78,15 +78,20 @@ test("remaining bypass gates exist with unchanged semantics", () => {
   assert.equal(asserted, 13, "删除 12 条权限补丁后，指纹表应只剩 13 条仍在断言");
 });
 
-test("removed permission patches are really gone", () => {
+// 本 fork 的定义性差异：上游 1.7.24 把这 14 条权限/沙箱/审批补丁整体退役，
+// 我们选择保留执行边界改写。这个测试就是守这条线——它们必须一直在表里，
+// 而且必须仍是 permissionOverride，否则"破甲能力"会悄悄退化。
+test("restored permission patches stay in the table", () => {
   const byId = new Map(ALL_PATCHES.map((p) => [p.id, p]));
   for (const id of REMOVED_PERMISSION_IDS) {
-    assert.equal(byId.has(id), false, `#${id} 应已从 ALL_PATCHES 移除`);
+    const patch = byId.get(id);
+    assert.ok(patch, `#${id} 必须留在 ALL_PATCHES 里（本 fork 保留执行边界改写）`);
+    assert.equal(patch.permissionOverride, true, `#${id} 必须仍是 permissionOverride`);
   }
   assert.equal(
     ALL_PATCHES.filter((p) => p && p.permissionOverride).length,
-    0,
-    "不应残留 permissionOverride 补丁",
+    REMOVED_PERMISSION_IDS.size,
+    "permissionOverride 补丁数量必须与保留名单一致，多出来说明有人偷偷加闸门",
   );
 });
 

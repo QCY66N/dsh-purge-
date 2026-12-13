@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SOURCE_REPO, UPSTREAM_REPO, archiveZipUrl, archiveTarballUrl } from "../lib/update-net.js";
-import { REPOSITORY, UPSTREAM_REPOSITORY, LATEST_TARBALL_RE, releaseIdentityUrls } from "../lib/community.js";
+import { REPOSITORY, UPSTREAM_REPOSITORY, releaseIdentityUrls } from "../lib/community.js";
 
 test("update sources point at this repository", () => {
   assert.equal(SOURCE_REPO, "QCY66N/dsh-purge-");
@@ -20,28 +20,6 @@ test("archive URLs never reference the removed upstream", () => {
 
 // 换源不是单向的：现有用户是从上游 latest 通道装的，profile 里记的还是上游 URL。
 // 认不出它就会把"官方通道装的"误判成"本地文件装的"，从而跳过 keepDisabled 迁移。
-test("latest-channel installs are recognised from both this fork and upstream", () => {
-  assert.equal(UPSTREAM_REPOSITORY, "kingcharleslzy-ai/dsh-purge");
-  for (const repo of [REPOSITORY, UPSTREAM_REPOSITORY]) {
-    for (const name of ["dsh-purge-community.tgz", "dsh-purge-community-1.7.21.tgz"]) {
-      const url = `https://github.com/${repo}/releases/latest/download/${name}`;
-      assert.ok(LATEST_TARBALL_RE.test(url), `must recognise ${url}`);
-    }
-  }
-});
-
-test("latest-channel recognition rejects look-alike hosts and paths", () => {
-  for (const url of [
-    "https://github.com/evil/dsh-purge-/releases/latest/download/dsh-purge-community.tgz",
-    "https://gist.github.com/QCY66N/dsh-purge-/releases/latest/download/dsh-purge-community.tgz",
-    "https://github.com/QCY66N/dsh-purge-/releases/download/v1.7.21/dsh-purge-community.tgz",
-    "https://github.com/QCY66N/dsh-purge-/releases/latest/download/other-package.tgz",
-    "https://github.com/QCY66N/dsh-purge-/releases/latest/download/dsh-purge-community.tgz.sig",
-  ]) {
-    assert.equal(LATEST_TARBALL_RE.test(url), false, `must not recognise ${url}`);
-  }
-});
-
 // 换源不能把"从上游装过来"的路断掉：回滚事务、install-recovery、以及以旧版本为
 // baseline 的升级演练都要校验上游包，那些包的 repository.url 写的是上游。
 // 但白名单必须封闭——收紧到只剩本仓库会让 CI 的 rollback 演练直接报

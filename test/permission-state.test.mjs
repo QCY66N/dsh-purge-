@@ -46,11 +46,13 @@ test("YAML comments, other plugins, malformed YAML and JS tags cannot fabricate 
   assert.equal(permissionState(config(), {get(){throw Error("disposed service")}}).state, "unknown");
 });
 
-test("retired permission edits have restoration evidence but cannot be selected", async () => {
+test("restored permission edits stay selectable while retirement evidence remains", async () => {
   const {ALL_PATCHES} = await import("../lib/core.js");
   const {retiredRulesFor} = await import("../lib/retired-permissions.mjs");
   const former=[6,7,8,9,10,13,14,15,16,35,51,59,60,62];
-  assert(!ALL_PATCHES.some(p=>former.includes(p.id)));
+  // 本 fork 保留这 14 条（上游 1.7.24 退役了它们），但退役证据表仍然保留：
+  // 它是"把已被打过的旧宿主还原回原生文本"的撤销助手，与本 fork 的可选性并存。
+  assert(former.every(id => ALL_PATCHES.some(p => p.id === id)));
   assert.deepEqual(retiredRulesFor(["sandbox-local"]).map(p=>p.id),[6,15]);
 });
 
