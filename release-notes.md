@@ -1,3 +1,8 @@
+# 1.7.34
+
+- 以 1.7.33 为基线合并上游 13 个版本；**保留**上游 1.7.24 退役的 14 条权限/沙箱/审批补丁（本 fork 的路线差异）。
+- 适配 DSH 0.3.0-rc.1：#13 新文案变体、#60 包改名（dsh-tool-registry-ptc）、#62 改打 dsh-tools 的哈希 chunk、#91 按机制被取代退役。
+- 真机实测 87 条 checked，patchDrift drifted 0 / optionalDrift 0。
 # 1.7.33
 
 - 桌面升级隔离（8c2137d）：Windows 升级前的守卫不再从升级前的 ESM 缓存里取模块，并新增热导入用例。
