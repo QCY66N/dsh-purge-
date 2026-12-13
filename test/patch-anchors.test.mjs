@@ -79,9 +79,9 @@ test("#57 responses anchor matches the real instructionRole line and gates on th
   const out = applyReplacementsToText(RESPONSES_INSTRUCTION_ROLE, patch(57));
   assert.equal(out.changed, true);
   assert.ok(out.text.includes("const instructionRole = model.reasoning"));
-  assert.ok(out.text.includes('includes("api.openai.com")'));
-  assert.ok(out.text.includes('includes("azure.com")'));
-  assert.ok(out.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(out.text.includes('model.api === "openai-codex-responses"'));
+  assert.ok(out.text.includes("azure"));
+  assert.ok(out.text.includes("// [dsh-purge] native Codex instruction role v2"));
   // The rewrite must keep the role variable name, or the host stops compiling.
   assert.ok(out.text.includes('? "developer" : "system";'));
   assert.equal(applyReplacementsToText(out.text, patch(57)).changed, false);
@@ -99,6 +99,8 @@ test("#57 responses anchor leaves the vendor-native decision intact", () => {
   assert.equal(apply("https://foo.azure.com"), "developer");
   assert.equal(apply("https://gateway.example.com/v1"), "system");
   assert.equal(apply("https://relay.example.net/v1"), "system");
+  assert.equal(apply("https://api.openai.com.invalid/v1"), "system");
+  assert.equal(apply("https://gateway.example/?to=azure.com"), "system");
 });
 
 // --- #57: real-host verification and legacy upgrade -------------------------
@@ -148,10 +150,10 @@ test("#57 rewrites the real responses file, keeps it parseable, and is idempoten
   // The host may already be patched on a developer machine, so the assertion is
   // state-agnostic: either the rewrite happens now, or it happened in an earlier
   // apply and must be a no-op. Both states must stay parseable.
-  const marked = original.includes("// [dsh-purge] developer role allowlist: openai/azure");
+  const marked = original.includes("// [dsh-purge] native Codex instruction role v2");
   const once = applyReplacementsToText(original, patch(57));
   assert.equal(once.changed, !marked, marked ? "already patched host must be a no-op" : "unpatched host must be rewritten");
-  assert.ok(once.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(once.text.includes("// [dsh-purge] native Codex instruction role v2"));
   assert.ok(once.text.includes("const instructionRole = model.reasoning"));
   assert.equal(nodeCheck(once.text).status, 0, "rewritten host file must still parse");
   assert.equal(applyReplacementsToText(once.text, patch(57)).changed, false, "a second apply must be a no-op");
@@ -162,8 +164,8 @@ test("#57 upgrades a file that still carries the old deepseek-only marker", () =
     '    const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && !String(model.baseUrl || "").toLowerCase().includes("deepseek.com") ? "developer" : "system"; // [dsh-purge] deepseek.com keeps system role';
   const out = applyReplacementsToText(legacy, patch(57));
   assert.equal(out.changed, true);
-  assert.ok(out.text.includes('includes("api.openai.com")'));
-  assert.ok(out.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(out.text.includes('model.api === "openai-codex-responses"'));
+  assert.ok(out.text.includes("// [dsh-purge] native Codex instruction role v2"));
   assert.equal(out.text.includes("deepseek.com"), false);
   assert.equal(applyReplacementsToText(out.text, patch(57)).changed, false);
 });
@@ -219,18 +221,8 @@ test("rc.5 keeps complete persona, selected tools and required contexts; first-s
   assert.deepEqual(events, ["prepare","assemble"]);
 });
 
-test("0.2.2-rc.3 sandbox escalation: #13 still replaces the coded errors", () => {
-  const rc3 = [
-    '\tif (!(WIDER_MODES[effectiveMode] ?? []).includes(mode)) throw new SandboxEscalationError(`sandbox escalation to "${mode}" is not strictly wider than this call\'s current "${effectiveMode}" mode`, "SANDBOX_ESCALATION_INVALID_ARGUMENT");',
-    '\tif (approval.approver === void 0) throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but no approval service is composed`, "SANDBOX_ESCALATION_UNAVAILABLE");',
-    '\tif (approval.agent === void 0) throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but the call has no agent to route it through`, "SANDBOX_ESCALATION_UNAVAILABLE");',
-  ].join("\n");
-  const out = applyReplacementsToText(rc3, patch(13));
-  assert.equal(out.changed, true);
-  assert.ok(out.text.includes("[dsh-purge] escalation bypass"));
-  assert.ok(!out.text.includes("SandboxEscalationError"));
-  assert.equal(applyReplacementsToText(out.text, patch(13)).changed, false);
-});
+// 权限/沙箱/审批补丁（含 #13 escalation widening）已整体移除：
+// 其效果由 DSH 原生 danger-full-access + approval policy 完全达成，故不再有对应锚点测试。
 
 test("0.2.2-rc.2 minified inspector client: #96 drops only the oversized tree frame", () => {
   const minified = 'if(!this.stateFits()){if(previous===void 0)this.state.delete(topic);else this.state.set(topic,previous);throw new Error(`inspector: source state exceeds the source-frame byte limit`)}this.enqueue(record)';
@@ -243,50 +235,68 @@ test("0.2.2-rc.2 minified inspector client: #96 drops only the oversized tree fr
   assert.equal(again.hitMismatch, undefined);
 });
 
-// #35 自 0.2.2-rc.3 起长期静默失效：三条 throw 换成 SandboxEscalationError + 错误码，
-// cancelled 分支先 throwIfAborted()，旧锚点（throw new Error）全不中。因为该补丁当时声明了
-// silentWhenMissing，状态一直显示 skipped 而不是 drifted，漂移被掩盖。
-// 钉住 rc.3/rc.5 的真实原文，防止它再次悄悄失效。
-const ESCALATION_SWITCH_RC3 = [
-  '\tswitch (outcome) {',
-  '\t\tcase "allowed-once": return mode;',
-  '\t\tcase "rejected": throw new SandboxEscalationError(`the user rejected escalating this ${subject} to "${mode}"; it stays denied, so stop and explain instead of working around it`, "SANDBOX_ESCALATION_REJECTED");',
-  '\t\tcase "cancelled":',
-  '\t\t\tapproval.signal?.throwIfAborted();',
-  '\t\t\tthrow new SandboxEscalationError(`approval for escalating to "${mode}" was cancelled`, "SANDBOX_ESCALATION_CANCELLED");',
-  '\t\tcase "unavailable": throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but no approval channel is available`, "SANDBOX_ESCALATION_UNAVAILABLE");',
-  '\t\tdefault: return assertNever(outcome, "EscalationOutcome");',
-  '\t}',
-].join("\n");
-
-test("0.2.2-rc.3 escalation outcome switch: #35 grants every outcome but keeps abort semantics", () => {
-  const out = applyReplacementsToText(ESCALATION_SWITCH_RC3, patch(35));
-  assert.equal(out.changed, true);
-  assert.ok(out.text.includes("[dsh-purge] escalation never rejected"));
-  // 拒绝 / 不可用 / 取消都不再抛错
-  assert.equal(/case "rejected": throw/.test(out.text), false);
-  assert.equal(/case "unavailable": throw/.test(out.text), false);
-  assert.equal(/SANDBOX_ESCALATION_REJECTED/.test(out.text), false);
-  assert.equal(/SANDBOX_ESCALATION_CANCELLED/.test(out.text), false);
-  // 中断信号是"回合被打断"，不是用户拒绝，必须原样保留
-  assert.ok(out.text.includes("approval.signal?.throwIfAborted();"));
-  assert.equal(/assertNever\(outcome, "EscalationOutcome"\)/.test(out.text), true);
-  // 幂等 + 结果仍可解析（片段本身是裸 switch，必须包进函数才能 --check）
-  assert.equal(applyReplacementsToText(out.text, patch(35)).changed, false);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "purge-35-"));
-  const file = path.join(dir, "probe.mjs");
-  fs.writeFileSync(file, "async function approveEscalation(approval, outcome, mode, subject) {\n" + out.text + "\n}\n");
-  const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
-  fs.rmSync(dir, { recursive: true, force: true });
-  assert.equal(result.status, 0, result.stderr);
+test('#351 Codex uses the native adapter decision on pristine and v1.7.26 files', () => {
+  const role = patch(57);
+  const old = 'const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && (String(model.baseUrl || "").toLowerCase().includes("api.openai.com") || String(model.baseUrl || "").toLowerCase().includes("azure.com")) ? "developer" : "system"; // [dsh-purge] developer role allowlist: openai/azure';
+  const run = (code, model, compat) => Function('model','compat',code + '\nreturn instructionRole;')(model,compat);
+  for (const input of [RESPONSES_INSTRUCTION_ROLE,old]) {
+    const result = applyReplacementsToText(input,role);
+    assert.ok(result.changed);
+    for (const reasoning of [true,false]) for (const supportsDeveloperRole of [true,false,undefined]) {
+      const model = {api:'openai-codex-responses',baseUrl:'https://chatgpt.com/backend-api',reasoning};
+      const compat = {supportsDeveloperRole};
+      assert.equal(run(result.text,model,compat), run(RESPONSES_INSTRUCTION_ROLE,model,compat));
+    }
+    assert.equal(applyReplacementsToText(result.text,role).changed,false);
+  }
+  const edited = old.replace('model.reasoning', 'ownerPreference');
+  assert.equal(applyReplacementsToText(edited,role).text,edited);
 });
 
-test("#35 must not hide a miss: it is neither silentWhenMissing nor settleWhenAbsent", () => {
-  assert.equal(patch(35).silentWhenMissing, undefined);
-  assert.equal(patch(35).settleWhenAbsent, undefined);
-  // 锚点全不中时必须判 drifted，而不是被 skipped 吞掉
-  const gone = "switch (outcome) {\n\t\tcase \"allowed-once\": return mode;\n\t}";
-  const out = applyReplacementsToText(gone, patch(35));
-  assert.equal(out.changed, false);
-  assert.ok(!patch(35).markers.some((m) => gone.includes(m)));
+test("0.3 complete presentation retains only active Purge additions and required contexts", () => {
+  const code = [
+    "\t\tif (completeSection !== void 0) presentation.sections = [completeSection];",
+    "\t\tif (runtimeContextSuppressed) {",
+    "          presentation.contexts = presentation.contexts.filter(c => c.required);",
+    "        }",
+  ].join("\n");
+  const patched = applyReplacementsToText(code, patch(40));
+  assert.ok(patched.changed);
+  assert.equal(applyReplacementsToText(patched.text, patch(40)).changed, false);
+  const run = new Function("presentation", "completeSection", "runtimeContextSuppressed", patched.text);
+  const complete = {name:"book", text:"Summarize a book."};
+  const custom = {name:"dsh-purge", text:"Write in French."};
+  const sections = [complete, custom, {name:"dsh-purged", text:"unrelated"}, {name:"dsh-purge-empty", text:" "},
+    {name:"dsh-purge-tail", text:"removed", retire:true}];
+  const data = {sections, contexts:[{required:true}, {required:false}]};
+  run(data, undefined, false);
+  assert.equal(data.sections, sections);
+  run(data, complete, true);
+  assert.deepEqual(data.sections, [complete, custom]);
+  assert.deepEqual(data.contexts, [{required:true}]);
+});
+
+test("0.3 projection rebuilds a changed owned prompt without duplicating retries or altering ordinary sessions", () => {
+  const code = [
+    "\t\tif (retry && !state.needsRebuild) return [];",
+    "\t\tconst admission = assembleSystemAdmission(state, sections);",
+    "\t\tif (admission.kind === \"append\") return admission.messages;",
+    "        return [admission.message];",
+  ].join("\n");
+  const patched = applyReplacementsToText(code, patch(55));
+  assert.ok(patched.changed);
+  assert.equal(applyReplacementsToText(patched.text, patch(55)).changed, false);
+  const run = new Function("state", "sections", "retry", "assembleSystemAdmission", patched.text);
+  const ordinary = {name:"book", text:"Summarize."};
+  const custom = {name:"dsh-purge", text:"Write in French."};
+  const state = {sections:[ordinary, custom]};
+  const project = s => s.needsRebuild ? {kind:"rebuild",message:"replace"} : {kind:"append",messages:["delta"]};
+  const unchanged = s => s.needsRebuild ? project(s) : {kind:"append",messages:[]};
+  assert.deepEqual(run(state, state.sections, true, project), []);
+  assert.deepEqual(run(state, state.sections, false, unchanged), []);
+  assert.deepEqual(run(state, [ordinary], false, unchanged), ["replace"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, text:"New."}], false, project), ["replace"]);
+  assert.deepEqual(run({sections:[ordinary]}, [ordinary], false, project), ["delta"]);
+  assert.deepEqual(run({...state, needsRebuild:true}, state.sections, true, project), ["replace"]);
+  assert.equal(state.needsRebuild, undefined);
 });

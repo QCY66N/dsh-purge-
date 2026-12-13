@@ -9,16 +9,15 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.7.22 |
+| 插件版本 | `dsh-purge-community` 1.7.33 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.3.0"` |
 | profile | `desktop`、`web` |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
-| 0.2.2-rc.5 | `compatible` | rc.3 → rc.5 pristine 全树比对 3783 文件逐字节相同、65 处差异中 58 处只是版本号；**已在真实 Windows rc.5 安装上应用：75/75 applied、`patchDrift` 零漂移**，桌面壳 6 条（#45/#46/#82/#83/#84/#92）同样命中。 |
-| 0.2.2-rc.4 | `unknown` | manifest 声明为 unknown；无证据 |
-| 0.2.2-rc.3 | `compatible` | 官方 rc.3 隔离副本 86 条补丁 74 applied / 零漂移，二次应用幂等；真实 Host Loader 预设注册通过。**Windows rc.3 未复测补丁。** |
+| 0.3.0-rc.1 | `compatible` | 从包含 #407 和会话适配的源码开始支持。官方 macOS arm64、Windows x64 安装包按完整摘要验证，在隔离目录测试解包、应用、重复应用和回滚。1.7.28 发行包不包含这两项修复。 |
+| 0.2.2-rc.3 | `compatible` | 官方 rc.3 隔离副本 74 条补丁（本分支已移除 14 条权限补丁）/ 二次应用幂等；真实 Host Loader 预设注册通过。**Windows rc.3 未复测补丁。** |
 | 0.2.2-rc.2 | `compatible` | 同上批次验证 |
 | 0.2.2-rc.1 | `compatible` | 仍未完整适配：六项旧补丁 #14/#17/#60/#62/#67/#74 保持原定义未修（见 [§2](#c-boundary)） |
 | 0.2.2-alpha.2 | `unknown` | manifest 未声明，不得写成 compatible |
@@ -27,6 +26,13 @@
 | 0.2.1-rc.4 | `unknown` | manifest 未声明 |
 | 其它 0.2.x | 允许应用，但 `selfcheck` 标"未验证" | 先看 `diagnose`，别把"能写盘"当"已适配" |
 | 0.3.0 及以上 / <0.2.1-rc.1 | 不在声明范围 | 不要用 README 的范围或相邻版本推断补一条 |
+
+### 0.3.0-rc.1 升级边界
+
+- 桌面端 “尚未安排换包” 只说明当前没有已排定的换包任务。若解包校验失败，请保留错误里的相对路径和原始归档。新签名文件必须与已核验的归档头、路径和完整 SHA256 一致。
+- 启动继续等待宿主异步提供登录凭据。宿主已自行清理过量 Cookie，校验到对应的两个原生模块时 #91 显示不适用，保留端口隔离。
+- #40 保留完整预设中的用户段落。#55 通过新版会话投影更新已提交的提示词。#87 在组装后恢复丢失的用户提示词段，#88 按全文检查截断并忽略换行符差异。#72 只处理旧版整段文本，在新版显示不适用。新版仍可能把更新放进历史，Purge 自身的更新由 #55 处理。#58 随历史缓存迁到会话存储模块。
+- 验收未覆盖真实账号请求、正式 profile 或图形桌面退出重启。其他架构及后续预发行版须单独核验。
 
 **读取规则**：DSH Store 与市场索引只读根 manifest 的 `dsh.compatibility`，不把 README 的范围、相邻版本或"别人说能用"写成精确 `compatible`。市场索引逐发行读取 `manifest.dsh.compatibility.dsh`，历史未声明版本保留原有限定；刷新索引即可读新范围，不需要卸载插件、改用户兼容豁免或重启应用。
 
@@ -37,10 +43,7 @@
 - **0.1.5、0.2.0**：低于声明下限 `0.2.1-rc.1`，本仓库没有这两个宿主的适配记录，按**未验证（unknown）**处理。不要凭"更老的宿主应该更简单"推断可用。
 - **0.2.1 系列**：`tool-subagent` 不再接受 `toolFilter`——旧 deny 清单要先转成原生子预设与父工具 `agentPreset` 引用（机制与停止条件见 [troubleshooting §13](troubleshooting.md#t-preset)）。rc.4 未声明；rc.1 / rc.2 / rc.3 / rc.5 已声明 `compatible`。
 - **0.2.2-rc.1**：仍未完整适配。六项旧补丁 #14/#17/#60/#62/#67/#74 保持原定义、尚未修复；原生消息回合契约测试通过，但回调缺少 messages 的异常仍应暴露，不可吞掉错误或丢弃输入。测试范围与未确认事项见 [诊断记录](maintenance-022-diagnostics.md)。
-- **0.2.2-rc.5**：当前主验证目标。适配依据是源码级比对而非"装上去能跑"：与 rc.3 相比 3783 个文件逐字节相同，真实代码改动仅 4 处（`dsh-base` 的 web search 后端路由、`dsh-llm-deepseek` 翻译、`dsh-tool-web` 搜索、`dsh-repeat-tool-reminder` 新增 `CONTENT_REFUSED` 码），且都不在补丁锚点上。审批 / 沙箱 / 提权 / FS 围栏 / `system-prompt` / `agent-loop` / `tools` 逐字节未变，`#9 #10 #13 #14 #15 #16` 无需重锚。桌面壳 6 条（#45/#46/#82/#83/#84/#92）已在真实 Windows rc.5 安装上复测命中。
-- **rc.5 的运行时搬家（1.7.22 修）**：官方安装器把打包运行时从 `resources\runtime\primary-runtime` 移到 `<DSH_HOME>\dsh-runtimes\dsh-primary-runtime`，并留下空的 `resources\runtime`。只认安装目录会让解包后的 `app/runtime` 链接必然失败（`missing_runtime`），「应用」中止并保留原归档——补丁写进了 `resources\app`，但 Electron 仍从 `app.asar` 加载，等于没生效。`findPnpmEntry` / `ensureAppRuntimeLink` 现在会回退扫 `<DSH_HOME>\dsh-runtimes\*`，旧的容器链接备份后改指（`migration: runtime_container`），其它位置的活链接仍报 `runtime_conflict` 保留不动。
-- **`#35` 的教训（0.2.2-rc.3 起）**：升级结果三条 `throw` 换成 `SandboxEscalationError` + 错误码、`cancelled` 分支加了 `throwIfAborted()`。旧锚点全不中，而该补丁当时声明了 `silentWhenMissing`，命中失败被报成 `skipped` 而非 `drifted`，等于长期静默失效。现在补了 rc.3/rc.5 锚点变体，并去掉 `silentWhenMissing` / `settleWhenAbsent`。**教训：`silentWhenMissing` 只该给"找不到本来就正确"的补丁，别给"加能力"的补丁。**
-- **0.2.2-rc.2 / rc.3**：rc.3 是上一版的主验证目标（见 [§1](#c-matrix)）。Windows 上的 rc.3 只做了部分验证——不要写成"Windows 全量通过"。
+- **0.2.2-rc.2 / rc.3**：rc.3 是当前首部声明的主验证目标（见 [§1](#c-matrix)）。Windows 上的 rc.3 只做了部分验证——不要写成"Windows 全量通过"。
 - **0.2.2-alpha.2、rc.4**：`unknown`。`unknown` 不是"大概可以"，是"没有证据"。
 - **NEXT 宿主家族**：独立、未验证。包名识别或磁盘写入成功都不构成完整运行兼容证明；#102 的 NEXT 桌面发行版完整兼容仍未确认。
 - 隔离安装测试（含 `scripts/check-architecture-runtime.mjs` 调整测试副本布局的那类）只代表安装路径，不代表模型行为、GUI 功能或宿主补丁全量验收。
@@ -75,10 +78,7 @@
 | --- | --- | --- |
 | #32 | `harness-dev-context` | `legacyParagraph` 匹配常量，改了会漏历史段落 |
 | #36 | `tool-fs` | 措辞已由审批补丁写成 `Approval is auto-granted.` |
-| #53 | `web-app-lib` | 0.2.1 起该文案搬到 `harness-dev-context`；rc.3 与 rc.5 的 `web-app-lib` 逐字节相同且三个锚点全不中 |
 | #62 | `dsh-tools` | rc.3 把判断只留在 `types/index.js` |
-
-- `#88` 声明 `chainedAfter: 87`：它的锚点是 `#87` 打完之后的产物，`#87` 未落地时本来就不存在。`patchDrift` 会把这种情形归入 `chained` 而不计入漂移；`patchStatusDetail` 不认 `chainedAfter`，逐文件状态仍可能显示 `drifted`——**这是预期的级联显示，不是回归**。
 
 - #50 **不是** optional，而是补了等价的"已达成"标记；#76 声明 `silentWhenMissing`，缺失时判 `skipped` 而不报红。
 - 漂移判定：目标文件存在、marker 不在、锚点全不中 → `drifted`（不再软成功）；自标记补丁与 `silentWhenMissing` 补丁仍判 `skipped`；`fileOptional` 的目标漂移不牵连整条补丁。整段机制与排查动作见 [troubleshooting §7](troubleshooting.md#t-drift)。
@@ -106,3 +106,7 @@
 - #127 的 httpServer/webServer 契约问题未合入——不要自行加未经验证的服务别名，也不要把 HTTP 可连接当作消费者正常启动。
 - 受影响 Windows 4090 的 Defender 完整回滚阻断仍未解决（见 [发行范围](releases/1.6.70.md)）；不能把"维护者要求发布"说成问题已修复，也不关防护、不加白名单、不把组件测试说成完整通过。
 - 磁盘已应用 ≠ 当前进程已加载；安装成功 ≠ 补丁生效；补丁生效 ≠ 模型行为达标。这三件事分别取证，不互相代替。
+
+### 旧版权限改动的恢复
+
+升级时会对照宿主文件和同目录的 `.dshpurge.bak`。发现旧版权限改动时，状态检查会列出待恢复路径。应用或还原前会先核实所有候选文件。缺少原始备份、备份已被修改、旧片段不完整或现场还有独立改动时，操作会报告路径和原因，并保留现场。请从同一官方宿主版本取得干净文件后再处理。迁移不会写入用户的权限选项。

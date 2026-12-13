@@ -1,6 +1,6 @@
 # 安装、升级与故障排查
 
-当前版本 **1.7.22**。面向用户与协助安装的 Agent。支持的安装器环境：Linux CLI/Web；macOS Desktop；Windows 11 的 PowerShell 5.1/7。完整 Windows 宿主补丁及界面验收与安装器测试分开，不能因安装通过就宣称全部功能正常。
+当前版本 **1.7.33**。面向用户与协助安装的 Agent。支持的安装器环境：Linux CLI/Web；macOS Desktop；Windows 11 的 PowerShell 5.1/7。完整 Windows 宿主补丁及界面验收与安装器测试分开，不能因安装通过就宣称全部功能正常。
 
 ## 安装前
 
@@ -8,6 +8,26 @@
 - 默认数据目录 `~/.dsh`；旧 Desktop CLI 默认 profile `desktop`；带独立 `@deepseek-ai/dsh` CLI 的新桌面壳及 CLI/Web 默认 `web`。不同目录/profile 必须显式指定，不能自动选另一个实例。
 - 保留正在运行的任务；安装不会停止进程或自动重启。用户在任务结束后手动重开。
 - 不需要管理员权限或全局 Node/pnpm；Desktop 入口使用该应用的 Electron 运行时和 CLI。遇到权限问题先核对路径，不建议盲目提权。
+
+<a id="android-profile-access"></a>
+
+### dsh-go 手机本机引擎提示 EACCES
+
+手机本机引擎使用 Android 分配给 App 的身份读写 profile。proot 终端中显示的 `root` 可能是模拟身份。宿主 Android 的真实 root 可以写出只有它自己能读的文件，导致安装命令成功，App 下次启动却读不到自己的 `package.json`。使用 App 内插件管理，或从该 App 自己的终端操作。手机通过 SSH 连接电脑时，要检查的是电脑上的 profile。
+
+遇到 `EACCES` 时，在 **App 自己的终端**核对报错所指的 profile。以下是默认 web profile 的只读检查，使用其他 profile 时把最后的 `web` 改成实际名称。
+
+```sh
+profile="${DSH_HOME:-$HOME/.dsh}/profiles/web"
+ls -ldn "$profile" "$profile/package.json" "$profile/node_modules/.bin" "$profile/.plugin-manager"
+if [ -r "$profile/package.json" ]; then
+  echo '当前身份可读 package.json'
+else
+  echo '请核对上面的路径、目录遍历权限和文件属主'
+fi
+```
+
+proot 显示的数字 UID 也可能经过映射，以 App 身份的实际读取结果为准。若报错是 `rename`，另核对错误中列出的父目录是否允许 App 写入和遍历。缺少某个可选目录本身不能证明权限有问题。保留原始路径和错误码，避免对整个 App 数据目录递归改权限。
 
 <a id="install-addresses"></a>
 
@@ -24,6 +44,15 @@
 **如果日志出现 `ERR_PNPM_FETCH_404` 且请求路径是 `github.com/…/yaml`**，说明 pnpm 正在向 GitHub 仓库查询 npm 依赖。即使市场卡片的仓库和版本都正确，DSH 仍可能沿用安装窗口上次选择的自定义源，或宿主配置的首选源。
 
 重试时，打开「插件 → 添加插件」，在「包名或地址」粘贴上表的 TGZ 下载链接，展开「安装源」，选择「npm 官方源」或有效的私有 npm 源，再提交。若仍失败，保留第一条失败请求的主机、路径和状态码供排查，隐去凭证。Git 仓库或 TGZ 本身下载失败要按对应地址查网络。
+
+## 升级后显示 application: failed，提示缺少模块导出
+
+从旧版升级到 1.7.27 时，如果日志出现 `failed to import`，并指出缺少 `resolveWithinRoots` 或 `manualApplyProfileError`，请分别检查安装和运行状态。插件列表中的 `installed=true` 和 `enabled=true` 只说明包已登记并选用。即使新进程能导入全部入口，正在运行的宿主也可能仍保留旧模块。
+
+1. 等待安装命令结束，保留首次报错。若安装器报告下载、校验或写入失败，先处理对应错误。
+2. 安装完成后先保存任务。完全退出对应的 Desktop 或停止该 Web 实例，再用相同 profile 启动一次。仅刷新网页不会重新启动后台服务。
+3. 核对本次启动的宿主日志，确认没有重复的导入错误，且 Purge 面板能打开并读取状态。无需重新应用、删除 profile 或清空依赖目录。
+4. 若新进程仍失败，保留宿主版本、升级前后插件版本、安装入口以及第一条导入错误和文件位置。请对个人目录脱敏，勿提交密钥或完整配置。
 
 ## 手动选择插件源码目录
 
@@ -86,7 +115,7 @@ macOS 默认要求 `/Applications/DeepSeek Harness.app`。自定义安装位置�
 4. 迁移器先建快照，将包保存在持久目录后交给 DSH CLI，避免下次解析指向已清理的临时文件。
 5. 现有提示词、规则和其他插件配置不被重写；Purge 的依赖版本与启用入口会更新，profile 锁文件由 DSH 包管理器维护。
 6. 退出码非零就是失败，临时下载会清理，持久快照保留。不自动 apply、不重新启动 DSH。
-7. 解包桌面的 `app/runtime` 缺失/损坏时，可能保留旧链接并创建指向同一安装 runtime 的链接；工作中的其他目标或不完整实体目录会报冲突。Linux 系统宿主只读时的用户副本/启动器行为见上节。不要承诺“安装器从不写宿主目录”。
+7. Windows 解包后会校验并修正桌面 CLI 的 runtime 路径，移除已核实指向同一安装的旧联接。macOS 和 Linux 继续使用相对链接。其他目标或不完整实体目录会报冲突。Linux 系统宿主只读时的用户副本/启动器行为见上节。不要承诺“安装器从不写宿主目录”。
 8. SHA256 对应 Release TGZ；入口脚本和 bootstrap 通过本仓库 HTTPS master 下载，不具备独立签名保证。
 
 ## Issue #7：镜像缺版本
@@ -240,7 +269,15 @@ macOS 不复制顶层 `Info.plist`，不创建 `.app` 路径，不通过 Finder�
 
 明确指定 `DSH_APP` / `DSH_EXE` 的目标校验失败后即停止，不会自动换到另一份应用。维护代码不遍历挂载卷、工作目录或任意参数的父目录；自定义安装请提供实际路径。显式请求自动发现时，仍可查询已知默认位置和系统登记，但多个有效目标需要用户选择。
 
-架构分目录运行时按当前执行进程的 `process.arch` 选择，不跨架构猜测。官方 CLI 需要 `app/runtime/primary-runtime/...`，因此新链接直接指向有效的架构子目录。已有真实目录或指向其他有效目录的链接保留；冲突明确报错，不自动覆盖。实测范围和复现步骤见 [PR #78 验收记录](pr78-runtime-integrity.md)。
+架构分目录运行时按当前执行进程的 `process.arch` 选择，不跨架构猜测。Windows 解包后的 CLI 直接使用同一安装下的 `resources/runtime` 或其架构子目录。其他平台的相对链接直接指向有效的架构子目录。已有真实目录或指向其他有效目录的链接保留；冲突明确报错，不自动覆盖。实测范围和复现步骤见 [PR #78 验收记录](pr78-runtime-integrity.md)。
+
+### Windows 原路径升级（#413）
+
+**先迁移，再升级 DSH。** 在装有旧版 Purge 的解包桌面端，先更新到包含 [PR #416](https://github.com/kingcharleslzy-ai/dsh-purge/pull/416) 的版本，点一次「应用」，确认状态页没有旧联接或迁移错误，再按提示完整退出。仅更新插件文件不能保证旧联接已移除。使用官方安装器手动覆盖前也要核对这一点。
+
+旧的绝对目录联接在安装器移动旧目录后仍会指向新目录。托管 Windows x64 用官方签名安装器从 0.2.2-rc.5 同路径升级到 0.3.0-rc.1，保留旧联接的一组新 runtime 变空，迁移组与无联接组均保留 6200 个文件和 pnpm 入口。该对照使用安装器的更新参数，未操作应用内更新界面。
+
+如果旧联接目标异常、目录残缺或 CLI 无法识别，请保留错误路径和版本，暂停升级。不要递归删除联接。已清空的 runtime 仍需用对应版本和架构的官方签名安装器恢复，迁移功能不会凭空补齐文件。
 
 ### 旧 profile 的浮动下载地址阻塞其他插件（#164）
 

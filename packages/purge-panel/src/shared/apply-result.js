@@ -15,7 +15,13 @@ export function incompleteApplyDetail(result, t) {
       }),
     );
   }
-  if (result.cmd_flash?.ok === false)
+  const liangshen = result.cmd_flash?.liangshenDetails;
+  if (liangshen?.ok === false && Array.isArray(liangshen.files)) {
+    for (const row of liangshen.files) {
+      if (row.error)
+        parts.push(["梁神提示词过滤", row.file, row.error].join(" · "));
+    }
+  } else if (result.cmd_flash?.ok === false)
     parts.push(
       t("restart.incomplete.flash", {
         entry: String(result.cmd_flash.entry || "unknown"),
@@ -24,7 +30,10 @@ export function incompleteApplyDetail(result, t) {
   if (result.host_written === false) parts.push(t("restart.incomplete.host"));
   if (result.hook_restore_failed === true)
     parts.push(t("restart.incomplete.restore"));
-  if (result.cli_repair?.ok === false)
+  if (
+    result.cli_repair?.ok === false &&
+    result.cli_repair.notApplicable !== true
+  )
     parts.push(
       t("restart.incomplete.runtime"),
       ...runtimeRepairDetails(result.cli_repair),
