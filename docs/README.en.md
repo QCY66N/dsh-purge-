@@ -11,7 +11,7 @@ A self-hosted add-on for DeepSeek Harness: prompt and configuration management �
 [![GitHub Forks](https://img.shields.io/github/forks/QCY66N/dsh-purge-?style=flat&logo=github&label=Forks)](https://github.com/QCY66N/dsh-purge-/forks)
 [![GitTrend daily rank 18 on October 21, 2026](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/QCY66N/dsh-purge-)
 
-Current version 1.8.10 · supports **DSH Desktop 0.3.0-rc.2** (rc.1 also passes)
+Current version 1.8.10 · supports **DSH Desktop 0.3.0-rc.3** (rc.2 / rc.1 also pass)
 
 **Original project and author:** independently maintained from [dsh-purge by 小杨 / YuJunZhiXue](https://github.com/YuJunZhiXue/dsh-purge). The original repository is available again. Original attribution, copyright and the MIT license are retained; this community distribution is not an official upstream release.
 
@@ -96,7 +96,7 @@ A full page in the left sidebar: one line of state at the top, "Apply" as the pr
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
-1.8.10 upgrades the default prompt (internal q74 check 51→66; three samples 66/63/67) and neutralizes wording in README and AGENTS. See the [release notes](https://github.com/QCY66N/dsh-purge-/releases/tag/v1.8.10).
+1.8.10 merges upstream 1.8.9 (1.7.34 → 1.8.9), adopts the new default prompt (legacy Little Code Sauce is auto-migrated and backed up), supports DSH 0.3.0-rc.2/rc.3, and keeps the 14 permission patches. See the [release notes](https://github.com/QCY66N/dsh-purge-/releases/tag/v1.8.10).
 
 Two separate preferences (check / install), default check-only every six hours. Installing never restarts the app — you decide when to reopen it.
 
@@ -104,7 +104,7 @@ Two separate preferences (check / install), default check-only every six hours. 
 
 Historical macOS tests on 0.2.2-rc.2 found no patch drift. Windows coverage for that version was limited to preset cards and startup diagnostics. The built-in rewind button has been retired.
 
-Plugin `dsh-purge-community` 1.8.10 · verified on DSH Desktop [0.3.0-rc.2 (source) / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
+Plugin `dsh-purge-community` 1.8.10 · verified on DSH Desktop [0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
 
 ## Troubleshooting
 

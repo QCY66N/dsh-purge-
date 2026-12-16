@@ -16,6 +16,7 @@
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
+| 0.3.0-rc.3 | `compatible` | rc.2→rc.3 仅 66 个文件改动；87 条补丁在 pristine rc.3 上 `patchDrift` 零漂移（含桌面专有包 `dsh-session-store` / `dsh-host-authentication-token`）。rc.3 适配：`subagentDisposition` 的已知版本与 `desktopRc2`/`webRc2` 门改为显式枚举 rc.1 / rc.2 / rc.3（rc.4 起需重新核验）。 |
 | 0.3.0-rc.2 | `compatible` | 此次源码适配，Purge 1.7.33 尚未包含。官方 macOS arm64、Windows x64 签名包验证解包、补丁应用、重复应用和还原，Windows 另验备用 pnpm。官方 npm Web 验证补丁、面板开关、重载和首次授权读取。 |
 | 0.3.0-rc.1 | `compatible` | 从包含 #407 和会话适配的源码开始支持。官方 macOS arm64、Windows x64 安装包按完整摘要验证，在隔离目录测试解包、应用、重复应用和回滚。1.7.28 发行包不包含这两项修复。 |
 | 0.2.2-rc.3 | `compatible` | 官方 rc.3 隔离副本应用补丁、二次应用幂等；真实 Host Loader 预设注册通过。**Windows rc.3 未复测补丁。** |
@@ -28,7 +29,7 @@
 | 其它 0.2.x | 允许应用，但 `selfcheck` 标"未验证" | 先看 `diagnose`，别把"能写盘"当"已适配" |
 | 0.3.0 及以上 / <0.2.1-rc.1 | 不在声明范围 | 不要用 README 的范围或相邻版本推断补一条 |
 
-### 0.3.0-rc.1 与 rc.2 升级边界
+### 0.3.0-rc.1 / rc.2 / rc.3 升级边界
 
 - rc.2 的 #37 保留宿主原生委派范围与消息署名。#55、#58、#87 和 #88 会核对拆分模块的包名和版本，缺失或混装时显示出错路径。
 

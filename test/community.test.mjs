@@ -695,18 +695,19 @@ test('backup copy failure preserves file error and never starts the installer', 
   assert.equal(fs.readFileSync(source,'utf8'),'original client');
   assert.equal(f.manager.list().length,0);
 });
-test("Web rc.2 qualification requires the matching CLI and components, and stops at that exact release", () => {
+test("Web 0.3.0-rc.* qualification requires the matching CLI and components, and stops at rc.4", () => {
   const f = setup();
   try {
     fs.mkdirSync(path.join(f.aiBase, "dsh"));
-    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3"]) {
+    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0-rc.4"]) {
       for (const pkg of ["dsh-agent-loop", "dsh-system-prompt", "dsh"]) {
         fs.writeFileSync(path.join(f.aiBase, pkg, "package.json"), JSON.stringify({
           name: "@deepseek-ai/" + pkg, version,
         }));
         if (pkg === "dsh-system-prompt") assert.equal(compatibility(f.aiBase).qualified, false);
       }
-      assert.equal(compatibility(f.aiBase).qualified, version === "0.3.0-rc.2");
+      // 已实测的 rc 显式枚举：rc.2/rc.3 通过，rc.4 起必须重新核验后再加进来
+      assert.equal(compatibility(f.aiBase).qualified, ["0.3.0-rc.2", "0.3.0-rc.3"].includes(version));
     }
   } finally {
     f.close();
