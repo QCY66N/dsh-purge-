@@ -2,7 +2,7 @@
 
 - 合并上游 1.7.34 → 1.8.9（13 个版本 / 98 文件）：吸收 rc.2 适配、1.8.2 提示词配置修复、Windows 运行时与换包修复、默认提示词换代（旧 Little Code Sauce 自动迁移并备份）。
 - 保留 14 条权限/沙箱/审批补丁与换源；sessionOwner 放宽到 0.3.0-rc.*；退役权限误报检查保持关闭。
-- 支持 DSH `0.3.0-rc.3`：`subagentDisposition` 已知版本与 `desktopRc2`/`webRc2` 门改为显式枚举 rc.1 / rc.2 / rc.3；rc.3 pristine 实测 87 条 drifted 0。
+- 修复 rc.3 解包报错 `unexpected entry size`：`signed-sidecars.mjs` 登记 rc.3 的 header 哈希 → 三个 Authenticode 签名后的原生模块 SHA256；rc.3 安装器摘要/载荷参数同步进 CI。`n- 支持 DSH `0.3.0-rc.3`：`subagentDisposition` 已知版本与 `desktopRc2`/`webRc2` 门改为显式枚举 rc.1 / rc.2 / rc.3；rc.3 pristine 实测 87 条 drifted 0。
 
 # 1.8.9
 

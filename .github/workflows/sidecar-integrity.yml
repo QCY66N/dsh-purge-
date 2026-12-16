@@ -61,6 +61,8 @@ jobs:
             digest: e0e8f12f07121ea5205a31ae396bb527f26d1f6792480dcdaca32029b766ff14
           - version: 0.3.0-rc.2-win-x64
             digest: 4fe6938d392f2620ef1b80542ddbff8ad6a23893356a255e5ef1e495cb7b2dd9
+          - version: 0.3.0-rc.3-win-x64
+            digest: c1aa5be8febe858da8ced39e400efe841e3b07e3db2d8858b8b181b5f2a10593
     steps:
       - uses: actions/checkout@v4
         with:
